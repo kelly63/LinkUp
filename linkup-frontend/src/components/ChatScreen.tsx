@@ -5,6 +5,7 @@ import {
 import { avatarThumb } from '../lib/api';
 import { WORKOUT_TYPES, type WorkoutType } from '../lib/sports';
 import { useState, useRef, useEffect } from 'react';
+import { DateCalendarPicker, toYMD } from './DateCalendarPicker';
 import { useMessages } from '../hooks/useMessages';
 import { messages as messagesApi, sessions as sessionsApi, users as usersApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -58,7 +59,7 @@ export function ChatScreen({ chat, currentUserId, token, onBack, onTabChange, on
   const [workoutStep, setWorkoutStep] = useState<1 | 2>(1);
   const [workoutType, setWorkoutType] = useState<WorkoutType>('Sport Practice / Drills');
   const [workoutMessage, setWorkoutMessage] = useState('');
-  const [workoutDate, setWorkoutDate] = useState('');
+  const [workoutDates, setWorkoutDates] = useState<Date[]>([]);
   const [workoutTime, setWorkoutTime] = useState('Flexible');
   const [workoutLocation, setWorkoutLocation] = useState('');
   const [workoutDuration, setWorkoutDuration] = useState('1 hr');
@@ -119,18 +120,20 @@ export function ChatScreen({ chat, currentUserId, token, onBack, onTabChange, on
         await sendMessage(workoutMessage.trim());
       }
       // Create the session — sport auto-detected from the requester's primary sport
-      const isFlexibleDate = !workoutDate || workoutDate === 'Flexible';
+      const isFlexibleDate = workoutDates.length === 0;
       const now = new Date();
       const twoWeeksOut = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+      const sortedDates = [...workoutDates].sort((a, b) => a.getTime() - b.getTime());
       const { session } = await sessionsApi.create(token, {
         sport: user?.sport || 'Other',
         workoutType,
         title: `${workoutType} with ${chat.name}`,
-        date: isFlexibleDate ? 'Flexible' : workoutDate,
+        date: isFlexibleDate ? 'Flexible' : toYMD(sortedDates[0]),
         ...(isFlexibleDate && {
           dateWindowStart: now.toISOString(),
           dateWindowEnd: twoWeeksOut.toISOString(),
         }),
+        ...(sortedDates.length > 1 && { dates: sortedDates.map(toYMD) }),
         time: workoutTime,
         location: workoutLocation || 'TBD',
         duration: workoutDuration,
@@ -145,7 +148,7 @@ export function ChatScreen({ chat, currentUserId, token, onBack, onTabChange, on
       setWorkoutStep(1);
       setWorkoutType('Sport Practice / Drills');
       setWorkoutMessage('');
-      setWorkoutDate('');
+      setWorkoutDates([]);
       setWorkoutTime('Flexible');
       setWorkoutLocation('');
       setWorkoutDuration('1 hr');
@@ -175,7 +178,7 @@ export function ChatScreen({ chat, currentUserId, token, onBack, onTabChange, on
     setWorkoutStep(1);
     setWorkoutType('Sport Practice / Drills');
     setWorkoutMessage('');
-    setWorkoutDate('');
+    setWorkoutDates([]);
     setWorkoutTime('Flexible');
     setWorkoutLocation('');
     setWorkoutDuration('1 hr');
@@ -718,33 +721,10 @@ export function ChatScreen({ chat, currentUserId, token, onBack, onTabChange, on
                   <p className="text-sm text-slate-600">Finalize the workout details so {chat.name} knows exactly what you have in mind.</p>
 
                   {/* Date */}
-                  <div>
-                    <label className="text-sm font-semibold text-slate-700 mb-2 block">Date</label>
-                    <div className="relative">
-                      <select
-                        value={workoutDate || 'Flexible'}
-                        onChange={(e) => setWorkoutDate(e.target.value === 'Flexible' ? '' : e.target.value)}
-                        className="w-full appearance-none px-4 py-3 pr-10 rounded-xl border-2 border-slate-200 bg-white text-slate-900 focus:border-emerald-400 focus:outline-none transition-colors"
-                      >
-                        {(() => {
-                          const today = new Date(); today.setHours(0,0,0,0);
-                          const windowEnd = new Date(today); windowEnd.setDate(today.getDate() + 14);
-                          const fmt = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-                          const opts = [{ val: 'Flexible', label: `2-Week Window (${fmt(today)} – ${fmt(windowEnd)})` }];
-                          for (let i = 0; i <= 30; i++) {
-                            const d = new Date(today); d.setDate(today.getDate() + i);
-                            const val = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-                            const label = i === 0 ? `Today — ${d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}` :
-                                          i === 1 ? `Tomorrow — ${d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}` :
-                                          d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
-                            opts.push({ val, label });
-                          }
-                          return opts.map(o => <option key={o.val} value={o.val}>{o.label}</option>);
-                        })()}
-                      </select>
-                      <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-                    </div>
-                  </div>
+                  <DateCalendarPicker
+                    selectedDates={workoutDates}
+                    onChange={setWorkoutDates}
+                  />
 
                   {/* Time */}
                   <div>

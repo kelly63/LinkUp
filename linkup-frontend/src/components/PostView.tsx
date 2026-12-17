@@ -1,6 +1,7 @@
 import { Award, MapPin, Clock, ArrowLeft, Users, Search, Filter, Plane, ChevronDown, Share2 } from 'lucide-react';
 import { SPORTS } from '../lib/sports';
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { DateCalendarPicker, toYMD } from './DateCalendarPicker';
 import { NeedCard } from './NeedCard';
 import { AvailableSessionView } from './AvailableSessionView';
 import { UserProfileView } from './UserProfileView';
@@ -203,7 +204,7 @@ export function PostView({ onNavigateToDashboard, userSports = [], onOpenChat, r
   const [posterRole, setPosterRole] = useState('');
   const [selectedTeamType, setSelectedTeamType] = useState<string>(user?.teamType || '');
   useEffect(() => { const t = user?.teamType; if (t) setSelectedTeamType(t); }, [user?.teamType]);
-  const [selectedDate, setSelectedDate] = useState('');
+  const [selectedDates, setSelectedDates] = useState<Date[]>([]);
   const [selectedTime, setSelectedTime] = useState('Flexible');
   const [allLevels, setAllLevels] = useState(true);
   const [duration, setDuration] = useState('1 hr');
@@ -317,10 +318,11 @@ export function PostView({ onNavigateToDashboard, userSports = [], onOpenChat, r
     const resolvedPosterRole = posterRole || user?.position || '';
     const notes = notesRef.current?.value || '';
     try {
-      const isFlexible = !selectedDate || selectedDate === 'Flexible';
-      const sessionDate = isFlexible ? 'Flexible' : selectedDate;
+      const isFlexible = selectedDates.length === 0;
       const now = new Date();
       const twoWeeksOut = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+      const sortedDates = [...selectedDates].sort((a, b) => a.getTime() - b.getTime());
+      const sessionDate = isFlexible ? 'Flexible' : toYMD(sortedDates[0]);
       const skillLevelValue = allLevels ? 'All Levels' : selectedSkillLevels.join(', ');
 
       await sessionsApi.create(token, {
@@ -336,6 +338,7 @@ export function PostView({ onNavigateToDashboard, userSports = [], onOpenChat, r
           dateWindowStart: now.toISOString(),
           dateWindowEnd: twoWeeksOut.toISOString(),
         }),
+        ...(sortedDates.length > 1 && { dates: sortedDates.map(toYMD) }),
         time: selectedTime,
         duration,
         location: locationValue,
@@ -351,7 +354,7 @@ export function PostView({ onNavigateToDashboard, userSports = [], onOpenChat, r
       setSelectedPartnerRoles([]);
       setPosterRole('');
       setSelectedTeamType(user?.teamType || '');
-      setSelectedDate('');
+      setSelectedDates([]);
       setSelectedTime('Flexible');
       setAllLevels(true);
       setSelectedSkillLevels([]);
@@ -687,34 +690,10 @@ export function PostView({ onNavigateToDashboard, userSports = [], onOpenChat, r
 
             {/* Date */}
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-sm text-slate-700">Date</label>
-                <button
-                  type="button"
-                  onClick={() => setSelectedDate('')}
-                  className={`text-xs px-3 py-1 rounded-full font-medium transition-colors ${
-                    !selectedDate
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-slate-100 text-slate-500 hover:bg-emerald-50 hover:text-emerald-600'
-                  }`}
-                >
-                  2-Week Window
-                </button>
-              </div>
-              <div className="relative">
-                <select
-                  value={selectedDate || 'Flexible'}
-                  onChange={(e) => setSelectedDate(e.target.value === 'Flexible' ? '' : e.target.value)}
-                  className="w-full appearance-none px-4 py-3 pr-10 rounded-xl border-2 border-slate-300 bg-white text-slate-900 focus:border-emerald-500 focus:outline-none transition-colors"
-                >
-                  {DATE_OPTIONS.map((o) => (
-                    <option key={o.val} value={o.val}>{o.label}</option>
-                  ))}
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
-                  <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
-                </div>
-              </div>
+            <DateCalendarPicker
+              selectedDates={selectedDates}
+              onChange={setSelectedDates}
+            />
             </div>
 
             {/* Time */}

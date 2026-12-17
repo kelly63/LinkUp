@@ -128,6 +128,9 @@ const sessionSchema = new mongoose.Schema(
     dateWindowStart: { type: Date, default: null },
     dateWindowEnd: { type: Date, default: null },
 
+    // Multiple selected dates (used when user picks more than one specific date)
+    dates: { type: [String], default: [] },
+
     // Computed expiry — when date is past and session should prompt repost/remove
     expiresAt: { type: Date, default: null },
 
